@@ -1,14 +1,15 @@
 ---
 name: address-pr-comments
-description: "Address the open review comments on the current pull request and every PR stacked with it. Evaluates each comment, fixes the ones worth fixing, pushes all PRs in one go, then replies to every comment with the decision, reasoning and action, and resolves the threads. Use when asked to address, handle, work through or respond to PR comments, review feedback or reviewer requests on a PR or a stack of PRs. Optional argument: a PR number (defaults to the current PR)."
+description: "Address the open review comments on the current pull request and every PR stacked with it. Evaluates each comment, fixes the ones worth fixing, pushes all PRs in one go, updates the PR titles and descriptions to match, then replies to every comment with the decision, reasoning and action, and resolves the threads. Use when asked to address, handle, work through or respond to PR comments, review feedback or reviewer requests on a PR or a stack of PRs. Optional argument: a PR number (defaults to the current PR)."
 ---
 
 # Address PR comments across a stack
 
 Work through the open comments of the current PR and of every PR in its stack, in this order:
 find the stack, collect the comments, evaluate them, fix what is worth fixing, push all PRs at
-once, then reply and resolve. Running this skill authorizes the push and the replies; don't ask
-for a further confirmation before either.
+once, bring the PR descriptions up to date, then reply and resolve. Running this skill authorizes
+the push, the title and description edits, and the replies; don't ask for a further confirmation
+before any of them.
 
 `$ARGUMENTS`, if given, is the PR number to start from. Otherwise start from the current PR.
 
@@ -84,7 +85,8 @@ If no PR in scope has open comments, say so and stop.
 Read each comment against the code it's about, the PR's purpose, and the repo's instructions
 (AGENTS.md, CLAUDE.md, contributing docs). Decide one of:
 
-- **Address:** it's correct and makes the change better, in proportion to its cost.
+- **Address:** it's correct and makes the change better, in proportion to its cost. A comment
+  about the PR's title or description is addressed in step 6 and needs no commit.
 - **Decline:** it's wrong, conflicts with the repo's conventions or with something the user
   decided, or costs more than it's worth. Have a concrete reason, not a preference.
 - **Already done:** the current code already handles it (e.g. an outdated thread fixed earlier).
@@ -124,13 +126,34 @@ decide on your own.
   ```
 
 If the push is refused because a branch moved since step 1, someone else pushed. Stop: don't
-overwrite their work, don't post any replies, and tell the user what moved.
+overwrite their work, don't edit any descriptions or post any replies, and tell the user what moved.
 
-## 6. Reply to every evaluated comment, then resolve
+If no commits changed, skip the push.
 
-Only after the push succeeded. Every comment evaluated in step 3 gets an answer stating the
+## 6. Bring the PR titles and descriptions up to date
+
+Only after the push succeeded (or was skipped). For every PR in scope that got a new commit in
+step 4, or whose title or description a comment asked to change, read the current text
+(`gh pr view <n> --json title,body`) and compare it with the PR's full diff against its base.
+Update whatever is now wrong, missing or obsolete: behavior, approach, names, limitations, test
+instructions. Also check the other PRs in scope for references to what changed.
+
+- Describe the PR as it now stands. Don't append a changelog of the review; the replies cover that.
+- Edit only what needs it. Keep the author's wording, template sections, checklists, images, issue
+  links, stack links and trailers. Start from the body just fetched, so edits made by others aren't
+  lost. Leave an accurate description alone.
+- Write the new body to a file, then apply it with `gh pr edit <n> --body-file <file>`, one PR per
+  command. Add `--title` only if the title is wrong. Do this in a Grenadine session too:
+  `update_prs` doesn't change the descriptions of existing PRs, and editing the text is neither
+  a push nor opening a PR.
+- If an edit fails, report it, and don't claim it in the replies.
+
+## 7. Reply to every evaluated comment, then resolve
+
+Only after steps 5 and 6. Every comment evaluated in step 3 gets an answer stating the
 **decision**, the **reasoning**, and the **action** (with the short SHA of the commit that made
-the change, or why nothing changed). Keep replies short and specific.
+the change, "updated the description" for one addressed there, or why nothing changed). Keep
+replies short and specific.
 
 - **Inline threads:** reply in the thread, then resolve it, declined ones included:
 
@@ -149,8 +172,9 @@ the change, or why nothing changed). Keep replies short and specific.
 
 In a Grenadine session, don't reply on PRs outside the chain.
 
-## 7. Report to the user
+## 8. Report to the user
 
-Summarize per PR in a table: comment (short, linked), decision, reasoning, action/commit. Then
-list anything left over: questions the user deferred, checks that failed, and (in a Grenadine
-session) PRs on other forks of the stack that still have open comments.
+Summarize per PR in a table: comment (short, linked), decision, reasoning, action/commit. For each
+PR, say what changed in its title or description, or that it was still accurate. Then list
+anything left over: questions the user deferred, checks that failed, and (in a Grenadine session)
+PRs on other forks of the stack that still have open comments.
