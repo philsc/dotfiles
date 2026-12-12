@@ -215,13 +215,16 @@ def create_links(force=False):
     ]
 
     from os.path import join
-    # Link each skill on its own: ~/.claude/skills also holds skills that
+    # Link each skill on its own: the skills directories also hold skills that
     # other tools install and update.
-    skills = [join('.claude/skills', s)
-              for s in sorted(os.listdir(join(ROOT, '.claude/skills')))]
+    skill_names = sorted(os.listdir(join(ROOT, '.claude/skills')))
+    skill_links = [
+        (join('.claude/skills', s), join(dest, s))
+        for dest in ('.claude/skills', '.gemini/config/skills')
+        for s in skill_names
+    ]
 
-    links = [(l, l) for l in direct + skills] + \
-        misc
+    links = [(l, l) for l in direct] + skill_links + misc
 
     for link in links:
         symlink(join(ROOT, link[0]), join(HOME, link[1]), force=force)
