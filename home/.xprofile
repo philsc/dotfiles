@@ -39,6 +39,11 @@ setxkbmap -option ctrl:nocaps
 # Turn off scrolling momentum.
 synclient CoastingSpeed=0
 
+# Stop tearing on external HDMI monitors. The setting sticks to the output across
+# unplugging, so this also covers monitors without an autorandr profile. The
+# output only has this name with the amdgpu X driver; elsewhere this does nothing.
+xrandr --output HDMI-A-0 --set TearFree on 2>/dev/null
+
 # Put computer-specific customiziations in ~/.xprofile.local.
 [ -x "$HOME/.xprofile.local" ] && "$HOME/.xprofile.local"
 
